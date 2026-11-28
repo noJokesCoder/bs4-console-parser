@@ -1,19 +1,19 @@
 from typing import Literal
 
-from epe import process_epe_events
+from epe import process_epe_events, EpeWebsiteData
 from utils.write_file import write_file
+from utils.translate import translate_text
 
 class UrlSources:
-    _epe: list[str] = [
-        'https://vvvepe.nl/evenementen/maand',
-        'https://vvvepe.nl/zien-doen/attracties-bezienswaardigheden',
-    ]
-    _hattem: list[str] = []
-
-    def get_city(self, city: Literal['epe', 'hattem']) -> list[str]:
-        city_name = f"_{city.strip()}"
-
-        return getattr(self, city_name, [])
+    _cities: dict[Literal["epe", "hattem"], list[str]] = {
+        "epe": [
+            "https://vvvepe.nl/evenementen/maand",
+            "https://vvvepe.nl/zien-doen/attracties-bezienswaardigheden",
+        ],
+        "hattem": [],
+    }
+    def get_city(self, city: Literal["epe", "hattem"]) -> list[str]:
+        return list(self._cities.get(city, []))
 
 
 def preparation_script(name: str) -> None:
@@ -23,10 +23,20 @@ def preparation_script(name: str) -> None:
 
 if __name__ == '__main__':
     sources = UrlSources()
-    epe_url_sources = sources.get_city(city='epe')
+    epe_url_sources: list[str] = sources.get_city(city='epe')
     preparation_script('Jeka')
-    str_lines: list[str] = process_epe_events(epe_url_sources, is_silent=True)
+    str_lines: list[EpeWebsiteData] = process_epe_events(url_sources=epe_url_sources, is_silent=True)
     print(str_lines)
+
+    for website in str_lines:
+        print(f"URL: {website.get("url", "Unknown")}")
+        events = website.get("events", [])
+        for event in events:
+            translated_title = translate_text(event["title"])
+            translated_description = translate_text(event["description"])
+            event["title"] = translated_title
+            event["description"] = translated_description
+
     write_file(str_lines, 'x', 'csv')
 
 
