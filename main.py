@@ -3,28 +3,28 @@ from typing import Literal
 from epe import process_epe_events, EpeWebsiteData
 from utils.write_file import write_file
 from utils.translate import translate_text
+from utils.salut import salut_script
+from utils.csv_viewer import Visualizer
 
 class UrlSources:
-    _cities: dict[Literal["epe", "hattem"], list[str]] = {
+    # TODO: add urls for Hattem and Heerde
+    _cities: dict[Literal["epe", "hattem", "heerde"], list[str]] = {
         "epe": [
             "https://vvvepe.nl/evenementen/maand",
             "https://vvvepe.nl/zien-doen/attracties-bezienswaardigheden",
         ],
         "hattem": [],
+
     }
     def get_city(self, city: Literal["epe", "hattem"]) -> list[str]:
         return list(self._cities.get(city, []))
 
 
-def preparation_script(name: str) -> None:
-    print(f'Hi, {name}')
-    print(f'This is a beautifulSoup project that scrapes URLs for fun events nearby!')
-
-
 if __name__ == '__main__':
     sources = UrlSources()
+    file_format: Literal['csv', 'txt'] = "csv"
     epe_url_sources: list[str] = sources.get_city(city='epe')
-    preparation_script('Jeka')
+    salut_script('Jeka')
     str_lines: list[EpeWebsiteData] = process_epe_events(url_sources=epe_url_sources, is_silent=True)
     print(str_lines)
 
@@ -37,7 +37,10 @@ if __name__ == '__main__':
             event["title"] = translated_title
             event["description"] = translated_description
 
-    write_file(str_lines, 'x', 'csv')
+    write_file(str_lines, 'x', file_format)
+    # Show the events table in browser!
+    if file_format == 'csv':
+        Visualizer.show("events.csv", inbrowser=True, pwa=True)
 
 
 
