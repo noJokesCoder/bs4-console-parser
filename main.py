@@ -1,22 +1,25 @@
 from typing import Literal
 
 from epe import process_epe_events, EpeWebsiteData
+from heerde import process_heerde_events
 from utils.write_file import write_file
 from utils.translate import translate_text
 from utils.salut import salut_script
 from utils.csv_viewer import Visualizer
 
 class UrlSources:
-    # TODO: add urls for Hattem and Heerde
+    """Provides links for the data-parser"""
+    # TODO: add urls for Hattem
     _cities: dict[Literal["epe", "hattem", "heerde"], list[str]] = {
         "epe": [
             "https://vvvepe.nl/evenementen/maand",
             "https://vvvepe.nl/zien-doen/attracties-bezienswaardigheden",
         ],
         "hattem": [],
+        "heerde": ["https://www.visitheerde.com/evenementen"],
 
     }
-    def get_city(self, city: Literal["epe", "hattem"]) -> list[str]:
+    def get_city(self, city: Literal["epe", "hattem", "heerde"]) -> list[str]:
         return list(self._cities.get(city, []))
 
 
@@ -24,8 +27,10 @@ if __name__ == '__main__':
     sources = UrlSources()
     file_format: Literal['csv', 'txt'] = "csv"
     epe_url_sources: list[str] = sources.get_city(city='epe')
+    heerde_url_sources: list[str] = sources.get_city(city='heerde')
     salut_script('Jeka')
     str_lines: list[EpeWebsiteData] = process_epe_events(url_sources=epe_url_sources, is_silent=True)
+    str_lines.extend(process_heerde_events(url_sources=heerde_url_sources, is_silent=True))
     print(str_lines)
 
     for website in str_lines:

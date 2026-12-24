@@ -48,7 +48,12 @@ def parse_data_epe(soup: BeautifulSoup) -> list[EpeEventData]:
 
         title_el = event_data.get('what', {}).get('title', {}).get('value', None)
         desc_el = event_data.get('what', {}).get('shortdescription', {}).get('value', None)
-        address_el: str = f"{event_data['location']['street']} {event_data['location'].get('housenr', '')} {event_data['location'].get('zipcode', '')}, {event_data['location']['city'].capitalize()}"
+        address_el: str|None = f"{event_data['location']['street']} {event_data['location']
+            .get('housenr', '')} {event_data['location']
+            .get('zipcode', '')}, {event_data['location']['city']
+            .capitalize()}"\
+            if 'street' in event_data['location']\
+            else None
         website_el = None
         contact_info = event_data.get('contactinformation')
 
@@ -72,31 +77,47 @@ def parse_data_epe(soup: BeautifulSoup) -> list[EpeEventData]:
     return events
 
 UNKNOWN_ADDRESS = "Address is unknown"
+DEDUP_FIELDS = ("title", "description", "website", "address")
+
+
+def _normalize(text: str) -> str:
+    """Lowercase and collapse whitespace so trivial differences don't matter."""
+    return " ".join(text.casefold().split())
+
+
+def _event_key(event: EpeEventData) -> tuple[str, ...]:
+    """Identity of an event: its normalized values of `DEDUP_FIELDS`."""
+    return tuple(_normalize(event[field]) for field in DEDUP_FIELDS)
 
 
 def process_epe_events(
     url_sources: list[str], is_silent: bool = False
 ) -> list[EpeWebsiteData]:
-    """Scrape events from the given Epe websites.
+    """Scrape events from the given Epe websites, skipping duplicates.
 
     For each URL, the page is downloaded and parsed with `make_soup` and
     `parse_data_epe`. Events without an address (missing key, None, or an
-    empty string) get the placeholder `UNKNOWN_ADDRESS`, so every returned
-    event has a usable 'address' value. The result can be passed straight
-    to `file_writer.write_file`.
+    empty string) get the placeholder `UNKNOWN_ADDRESS`. An event is a
+    duplicate if its title, description, website and address all match an
+    already collected event (ignoring case and extra whitespace). Duplicates
+    are dropped across all URLs, so the first URL in `url_sources` that
+    contains an event keeps it.
 
     Args:
         url_sources: URLs of the pages to scrape.
         is_silent: If True, don't print the scraped events to the console.
-            Progress messages ("Start processing...", "Processing <url>...",
-            "Scraping completed!") are printed regardless.
+            Progress messages and the duplicate count are printed regardless.
 
     Returns:
         One entry per URL, in the order given: {'url': <url>, 'events': [...]},
         where each event is a dict with 'title', 'description', 'website'
-        and 'address'. The list is empty if `url_sources` is empty.
+        and 'address'. A URL whose events were all duplicates (or that has
+        none) gets an empty 'events' list. The list is empty if
+        `url_sources` is empty.
     """
     result: list[EpeWebsiteData] = []
+    seen: set[tuple[str, ...]] = set()
+    duplicates = 0
 
     print("Start processing events in Epe...")
     print("Scraping data from URLs...")
@@ -104,13 +125,23 @@ def process_epe_events(
     for url in url_sources:
         print(f"Processing {url}...")
         soup = make_soup(url)
-        events = [
-            {**event, "address": (event.get("address") or "").strip() or UNKNOWN_ADDRESS}
-            for event in parse_data_epe(soup)
-        ]
-        result.append({ "url": url, "events": events })
+        events: list[EpeEventData] = []
 
-    print("Scraping completed!")
+        for event in parse_data_epe(soup):
+            event = {
+                **event,
+                "address": (event.get("address") or "").strip() or UNKNOWN_ADDRESS,
+            }
+            key = _event_key(event)
+            if key in seen:
+                duplicates += 1
+                continue
+            seen.add(key)
+            events.append(event)
+
+        result.append({"url": url, "events": events})
+
+    print(f"Scraping completed! Skipped {duplicates} duplicate event(s).")
 
     if not is_silent:
         print("Results:")
