@@ -46,7 +46,7 @@
 - `utils/make_soup.py` performs HTTP retrieval and returns a BeautifulSoup document. Request failures return an empty document, not an exception.
 - `utils/translate.py` installs and loads Argos Dutch-to-English packages and provides fallback-to-original behavior when translation is unavailable or throws.
 - `utils/write_file.py` converts the shared typed result shape to CSV or text. CSV column names are `URL`, `Title`, `Link`, `Description`, and `Address`; the event's `website` field is placed in the `Link` column.
-- `utils/csv_viewer.py` loads the CSV with pandas and exposes a Gradio interface that filters across visible columns.
+- `utils/csv_viewer.py` loads the CSV with pandas and groups rows into Gradio city tabs using the source URL mapping passed by `main.py`. Each tab searches its visible columns independently; unconfigured sources appear under Other.
 
 ## Repository conventions
 

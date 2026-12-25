@@ -28,7 +28,7 @@ The script fetches the configured Epe and Heerde listing pages, translates their
 
 ## Output and configuration
 
-- `events.csv` contains one row per item, with `URL`, `Title`, `Link`, `Description`, and `Address` columns. The viewer displays the title, description, address, and link and supports searching.
+- `events.csv` contains one row per item, with `URL`, `Title`, `Link`, `Description`, and `Address` columns. The viewer groups results into city tabs, displays the title, description, address, and link, and searches each tab independently. Sources not configured in `UrlSources` appear under Other.
 - Set `file_format` in `main.py` to `"txt"` to write `events.txt` instead; the browser viewer is only launched for CSV output.
 - The default call to `write_file` overwrites the output file on each run. Its `"a"` mode can be used to append instead.
 - Source URLs are configured in `UrlSources` in `main.py`. Hattem is not yet implemented.

@@ -22,6 +22,9 @@ class UrlSources:
     def get_city(self, city: Literal["epe", "hattem", "heerde"]) -> list[str]:
         return list(self._cities.get(city, []))
 
+    def get_cities(self) -> dict[str, list[str]]:
+        return {city: list(urls) for city, urls in self._cities.items()}
+
 
 if __name__ == '__main__':
     sources = UrlSources()
@@ -31,7 +34,7 @@ if __name__ == '__main__':
     salut_script('Jeka')
     str_lines: list[EpeWebsiteData] = process_epe_events(url_sources=epe_url_sources, is_silent=True)
     str_lines.extend(process_heerde_events(url_sources=heerde_url_sources, is_silent=True))
-    print(str_lines)
+    # print(str_lines)
 
     for website in str_lines:
         print(f"URL: {website.get("url", "Unknown")}")
@@ -45,7 +48,9 @@ if __name__ == '__main__':
     write_file(str_lines, 'x', file_format)
     # Show the events table in browser!
     if file_format == 'csv':
-        Visualizer.show("events.csv", inbrowser=True, pwa=True)
+        Visualizer.show(
+            "events.csv", city_sources=sources.get_cities(), inbrowser=True, pwa=True
+        )
 
 
 
