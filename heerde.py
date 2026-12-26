@@ -9,12 +9,16 @@ HeerdeEventData = EpeEventData
 HeerdeWebsiteData = EpeWebsiteData
 
 
-def parse_data_heerde(soup: BeautifulSoup, source_url: str) -> list[HeerdeEventData]:
+def parse_data_heerde(
+    soup: BeautifulSoup, source_url: str, *, strict: bool = False
+) -> list[HeerdeEventData]:
     """Extract event cards from the Heerde listing without fetching detail pages."""
     events: list[HeerdeEventData] = []
     cards = soup.select(".events__top > a")
 
     if not cards:
+        if strict and soup.select_one(".events__top") is None:
+            raise ValueError(f"Heerde page has no recognized event listing: {source_url}")
         print(f"No events found on {source_url}.")
         return events
 
@@ -22,6 +26,8 @@ def parse_data_heerde(soup: BeautifulSoup, source_url: str) -> list[HeerdeEventD
         title_element = card.select_one("h3")
         title = title_element.get_text(" ", strip=True) if title_element else ""
         if not title:
+            if strict:
+                raise ValueError(f"Heerde event is missing its title: {source_url}")
             print(f"Skipping an event without a title on {source_url}.")
             continue
 
@@ -51,7 +57,7 @@ def parse_data_heerde(soup: BeautifulSoup, source_url: str) -> list[HeerdeEventD
 
 
 def process_heerde_events(
-    url_sources: list[str], is_silent: bool = False
+    url_sources: list[str], is_silent: bool = False, *, strict: bool = False
 ) -> list[HeerdeWebsiteData]:
     """Collect Heerde events, keeping the first occurrence of each title."""
     result: list[HeerdeWebsiteData] = []
@@ -62,7 +68,7 @@ def process_heerde_events(
     for url in url_sources:
         print(f"Processing {url}...")
         events: list[HeerdeEventData] = []
-        for event in parse_data_heerde(make_soup(url), url):
+        for event in parse_data_heerde(make_soup(url, strict=strict), url, strict=strict):
             key = " ".join(event["title"].casefold().split())
             if key in seen:
                 duplicates += 1

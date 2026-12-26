@@ -1,0 +1,3 @@
+-r requirements-publish.txt
+pandas
+gradio

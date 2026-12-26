@@ -2,14 +2,14 @@
 
 ## Project and setup
 
-- This is a Python 3 web scraper for VVV Epe events and attractions and the Visit Heerde event listing. It translates Dutch text to English, writes `events.csv` or `events.txt`, and can launch a Gradio CSV viewer.
+- This is a Python 3 scraper for VVV Epe and Visit Heerde. It supports a local Gradio CSV viewer and a bilingual static GitHub Pages site.
 - Run commands from the repository root. Relative output paths and the CSV viewer assume the current directory is the project root.
 - README.md is the source for the intended environment and dependencies:
 
   ```bash
   python3 -m venv .venv
   source .venv/bin/activate
-  python -m pip install beautifulsoup4 requests argostranslate certifi pandas gradio
+  python -m pip install -r requirements.txt
   ```
 
 ## Run, build, and validation
@@ -21,11 +21,13 @@
   ```
 
 - This is a live-network script and fetches the configured Epe and Heerde listing URLs. CSV mode writes `events.csv` and starts a browser-based Gradio viewer; TXT mode writes `events.txt` and does not launch the viewer.
-- There is no package manifest, test suite, linter configuration, or build step in the repository.
+- Build and preview the static site with `python publish.py` and `python -m http.server --directory _site 8000`. Publishing alone requires `requirements-publish.txt`; it does not import Gradio.
+- `.github/workflows/pages.yml` publishes only via manual `workflow_dispatch`. Enable GitHub Actions as the Pages source before running it. Source failures must stop deployment; translation failures retain Dutch text with an explicit fallback indicator.
+- There is no test suite or linter configuration in the repository.
 - Use Python compilation as the available syntax check:
 
   ```bash
-  python -m compileall -q main.py epe.py heerde.py utils
+  python -m compileall -q main.py events.py epe.py heerde.py publish.py utils
   ```
 
 - To validate one utility module or function directly, use its module with a focused Python one-liner instead of a full application run. For example:
@@ -38,7 +40,7 @@
 
 ## Architecture
 
-- `main.py` is the only application entry point. It selects source URLs, calls `process_epe_events`, translates each title and description in place, writes output, and optionally launches `Visualizer`.
+- `main.py` uses `events.py` to collect sources, translates titles and descriptions, writes local output, and optionally launches `Visualizer`. `publish.py` collects in strict mode and generates bilingual JSON and static assets for Pages.
 - `epe.py` owns Epe-specific extraction and result shaping:
   - `parse_data_epe` reads the `script#__NEXT_DATA__` element and selects the `atracties` or `events` array from `props.pageProps`.
   - `process_epe_events` iterates source URLs, normalizes missing addresses, removes duplicates across all URLs, and returns `list[EpeWebsiteData]`.
@@ -47,6 +49,7 @@
 - `utils/translate.py` installs and loads Argos Dutch-to-English packages and provides fallback-to-original behavior when translation is unavailable or throws.
 - `utils/write_file.py` converts the shared typed result shape to CSV or text. CSV column names are `URL`, `Title`, `Link`, `Description`, and `Address`; the event's `website` field is placed in the `Link` column.
 - `utils/csv_viewer.py` loads the CSV with pandas and groups rows into Gradio city tabs using the source URL mapping passed by `main.py`. Each tab searches its visible columns independently; unconfigured sources appear under Other.
+- `web/` is a dependency-free frontend. It loads relative `events.json`, renders data as text, provides city search and Dutch/English switching, and marks per-field translation fallbacks.
 
 ## Repository conventions
 
@@ -57,7 +60,7 @@
   EpeWebsiteData = url, events
   ```
 
-- Source URLs belong in `UrlSources._cities`; Hattem currently has no implementation.
+- Source URLs belong in `events.py`'s `UrlSources._cities`; Hattem currently has no implementation.
 - Change Epe page parsing carefully around the embedded JSON structure. Data may come from either the `atracties` or `events` key, and missing location/title/description values should retain explicit placeholders rather than failing extraction.
 - Duplicate identity in `process_epe_events` is based on normalized `title`, `description`, `website`, and `address`; keep first occurrence semantics when editing deduplication.
 - Heerde deduplicates separately by normalized title, retaining the first listing's date/time and link. Do not fetch event detail pages.

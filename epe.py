@@ -15,7 +15,7 @@ class EpeWebsiteData(TypedDict):
     url: str
     events: list[EpeEventData]
 
-def parse_data_epe(soup: BeautifulSoup) -> list[EpeEventData]:
+def parse_data_epe(soup: BeautifulSoup, *, strict: bool = False) -> list[EpeEventData]:
     # This function will parse the BeautifulSoup object and extract relevant data
     events: list[EpeEventData] = []
     event_list_el = []
@@ -34,6 +34,15 @@ def parse_data_epe(soup: BeautifulSoup) -> list[EpeEventData]:
             elif 'events' in script_content['props']['pageProps']:
                 # for URL: https://vvvepe.nl/evenementen/maand'
                 event_list_el = script_content['props']['pageProps']['events']
+            elif strict:
+                raise ValueError("Epe page is missing its events or atracties list.")
+        elif strict:
+            raise ValueError("Epe page has an empty __NEXT_DATA__ script.")
+    elif strict:
+        raise ValueError("Epe page is missing its __NEXT_DATA__ script.")
+
+    if strict and not isinstance(event_list_el, list):
+        raise ValueError("Epe event data is not a list.")
 
     if len(event_list_el) == 0 or not event_list_el:
         print('Aborting mission: No events found on this page!')
@@ -91,7 +100,7 @@ def _event_key(event: EpeEventData) -> tuple[str, ...]:
 
 
 def process_epe_events(
-    url_sources: list[str], is_silent: bool = False
+    url_sources: list[str], is_silent: bool = False, *, strict: bool = False
 ) -> list[EpeWebsiteData]:
     """Scrape events from the given Epe websites, skipping duplicates.
 
@@ -124,10 +133,10 @@ def process_epe_events(
 
     for url in url_sources:
         print(f"Processing {url}...")
-        soup = make_soup(url)
+        soup = make_soup(url, strict=strict)
         events: list[EpeEventData] = []
 
-        for event in parse_data_epe(soup):
+        for event in parse_data_epe(soup, strict=strict):
             event = {
                 **event,
                 "address": (event.get("address") or "").strip() or UNKNOWN_ADDRESS,
