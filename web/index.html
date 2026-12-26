@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local events</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <p class="eyebrow">Discover what's nearby</p>
+        <h1>Local events</h1>
+        <p id="updated" class="muted"></p>
+      </div>
+      <label class="language" for="language">
+        Language
+        <select id="language">
+          <option value="en">English</option>
+          <option value="nl">Nederlands</option>
+        </select>
+      </label>
+    </header>
+    <p id="status" role="status">Loading events…</p>
+    <section id="browser" hidden aria-label="Events">
+      <div id="cities" class="tabs" role="tablist" aria-label="City"></div>
+      <div id="city-panel" role="tabpanel">
+        <label class="search" for="search">
+          Search this city
+          <input id="search" type="search" placeholder="Search events">
+        </label>
+        <p id="count" class="muted" aria-live="polite"></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Title</th><th>Description</th><th>Address</th><th>Link</th></tr>
+            </thead>
+            <tbody id="results"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,4 +1,6 @@
 import ssl
+from typing import Protocol
+
 import certifi
 import argostranslate.package
 import argostranslate.translate
@@ -10,6 +12,27 @@ def configure_ssl_context() -> None:
 
 # Language pairs for translation.
 PAIRS: list[tuple[str, str]] = [("nl", "en")]
+
+
+class Translator(Protocol):
+    def translate(self, text: str) -> str: ...
+
+
+def translate_with_status(text: str, translator: Translator | None) -> tuple[str, bool]:
+    """Return translated text and whether the original was used as a fallback."""
+    if not text.strip():
+        return text, False
+    if translator is None:
+        return text, True
+    try:
+        translated = translator.translate(text)
+        if isinstance(translated, str) and translated.strip():
+            return translated, False
+        print("Argos returned an empty translation; keeping original text.")
+    except Exception as exc:
+        print(f"Argos translation error ({exc}); keeping original text.")
+    return text, True
+
 
 def install_language_packages(pairs: list[tuple[str, str]]) -> None:
     """Download and install Argos Translate language packages (needs internet)."""
@@ -37,17 +60,24 @@ def install_language_packages(pairs: list[tuple[str, str]]) -> None:
 def get_translator(from_lang: str, to_lang: str):
     """Return an Argos translation object, installing packages if needed."""
     try:
-        return argostranslate.translate.get_translation_from_codes(from_lang, to_lang)
-    except Exception:
-        print(
-            f"Translation {from_lang} -> {to_lang} not ready yet. Installing packages..."
-        )
-        install_language_packages(PAIRS)
+        translator = argostranslate.translate.get_translation_from_codes(from_lang, to_lang)
+    except Exception as exc:
+        print(f"Translation {from_lang} -> {to_lang} not ready: {exc}")
+    else:
+        if translator is not None:
+            return translator
+
+    print(f"Installing translation packages for {from_lang} -> {to_lang}...")
+    install_language_packages(PAIRS)
 
     # Refresh installed packages and retry once after installation.
     argostranslate.package.get_installed_packages()
     try:
-        return argostranslate.translate.get_translation_from_codes(from_lang, to_lang)
+        translator = argostranslate.translate.get_translation_from_codes(from_lang, to_lang)
+        if translator is not None:
+            return translator
+        print(f"Still unable to load translation {from_lang} -> {to_lang}.")
+        return None
     except Exception as exc:
         print(f"Still unable to load translation {from_lang} -> {to_lang}: {exc}")
         return None
@@ -72,11 +102,5 @@ def translate_text(
         print(f"Still unable to load translation {from_lang} -> {to_lang}; keeping original text.")
         return text
 
-    try:
-        translated = translation.translate(text)
-        if isinstance(translated, str) and translated.strip():
-            return translated
-        return text
-    except Exception as exc:
-        print(f"Argos translation error ({exc}); keeping original text.")
-        return text
+    translated, _ = translate_with_status(text, translation)
+    return translated
